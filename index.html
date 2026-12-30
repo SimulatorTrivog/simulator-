@@ -817,11 +817,12 @@ const script=urls=>urls.reduce((p,u)=>p.catch(()=>new Promise((ok,no)=>{const s=
 const lib=async()=>{if(!window.maplibregl)await script(['https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.js','https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js']);if(!window.THREE)await script(['https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js','https://unpkg.com/three@0.160.0/build/three.min.js'])};
 const W=(a,b,c)=>['interpolate',['exponential',1.5],['zoom'],12,a,16,b,20,c];
 function style(){return{version:8,glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',sources:{
- sat:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:18,attribution:'Powered by Esri · Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community'},
+ sat:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:128,maxzoom:18,attribution:'Powered by Esri · Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community'},
  omt:{type:'vector',url:'https://tiles.openfreemap.org/planet'},dem:{type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,maxzoom:14}},
  layers:[{id:'bg',type:'background',paint:{'background-color':'#46543f'}},{id:'sat',type:'raster',source:'sat'},
-  {id:'bld',type:'fill-extrusion',source:'omt','source-layer':'building',minzoom:14,filter:['!=',['get','hide_3d'],true],paint:{'fill-extrusion-color':'#a9a7a2','fill-extrusion-height':['coalesce',['get','render_height'],6],'fill-extrusion-base':['coalesce',['get','render_min_height'],0]}},
-  {id:'names',type:'symbol',source:'omt','source-layer':'place',filter:['match',['get','class'],['city','town'],true,false],layout:{'text-field':['coalesce',['get','name:uk'],['get','name:latin'],['get','name']],'text-font':['Noto Sans Bold'],'text-transform':'uppercase','text-size':14},paint:{'text-color':'#fff','text-halo-color':'#000c','text-halo-width':1.6}}]}}
+  {id:'roads',type:'line',source:'omt','source-layer':'transportation',minzoom:11,filter:['match',['get','class'],['motorway','trunk','primary','secondary','tertiary','minor'],true,false],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['match',['get','class'],['motorway','trunk','primary'],'#ffd98a','#e8e6df'],'line-opacity':.75,'line-width':['interpolate',['linear'],['zoom'],11,.6,14,2,18,9]}},
+  {id:'bld',type:'fill-extrusion',source:'omt','source-layer':'building',minzoom:13,filter:['!=',['get','hide_3d'],true],paint:{'fill-extrusion-color':['step',['coalesce',['get','render_height'],6],'#d9cdbb',9,'#e6e2da',18,'#c4d3e0'],'fill-extrusion-height':['*',1.5,['coalesce',['get','render_height'],6]],'fill-extrusion-base':['coalesce',['get','render_min_height'],0]}},
+  {id:'names',type:'symbol',source:'omt','source-layer':'place',filter:['match',['get','class'],['city','town','village','suburb'],true,false],layout:{'text-field':['coalesce',['get','name:uk'],['get','name:latin'],['get','name']],'text-font':['Noto Sans Bold'],'text-transform':'uppercase','text-size':['match',['get','class'],'city',18,'town',15,11]},paint:{'text-color':'#fff','text-halo-color':'#000c','text-halo-width':1.6}}]}}
 // ——— моделі: той самий силует, що й значок на звичайній карті, тільки об'ємний ———
 let TH,ren,scene,camT,boomPts;const models={},objs=[];
 function outline(d){const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.style.cssText='position:absolute;width:0;height:0';document.body.append(svg);
@@ -903,11 +904,11 @@ async function get(params,ctl){const url=params.url.replace(/^game:/,'https:');l
  loaded++;return{data}}
 let loaded=0;
 function make(){return boot||=(async()=>{await lib();if(!make.p){make.p=1;maplibregl.addProtocol('game',get)}const d=F?F.pos:[30.52,50.45];
- map=new maplibregl.Map({container:'f3m',style:style(),center:d,zoom:15,pitch:70,maxPitch:85,interactive:false,centerClampedToGround:false,transformRequest:url=>({url:url.replace(/^https:/,'game:')}),attributionControl:{compact:true},pixelRatio:Math.min(devicePixelRatio,1.75)});
+ map=new maplibregl.Map({container:'f3m',style:style(),center:d,zoom:15,pitch:70,maxPitch:85,interactive:false,centerClampedToGround:false,transformRequest:url=>({url:url.replace(/^https:/,'game:')}),attributionControl:{compact:true},pixelRatio:Math.min(devicePixelRatio,2.25)});
  map.on('error',e=>{const m=String(e.error&&e.error.message||'');if(/fetch|AJAX|load/i.test(m)&&F)F.nonet=true;console.warn('карта',m)});
  await new Promise((ok,no)=>{const t=setTimeout(()=>no(Error('карта не відповідає: відкрийте файл у Safari або Chrome з інтернетом')),25000);map.once('style.load',()=>{clearTimeout(t);ok()})});
  map.setTerrain({source:'dem',exaggeration:2});map.addLayer(layer,'names');sky()})().catch(e=>{boot=null;if(map){map.remove();map=null}throw e})}
-function sky(){const n=document.body.classList.contains('night');map.setSky({'sky-color':n?'#060b1d':'#5b9be0','horizon-color':n?'#1b2745':'#cfe4f5','fog-color':n?'#10182c':'#c9d8e4','sky-horizon-blend':.7,'horizon-fog-blend':.6,'fog-ground-blend':.85});q('f3m').style.filter='none';if(map.getLayer('sat')){map.setPaintProperty('sat','raster-brightness-max',n?.36:1);map.setPaintProperty('sat','raster-saturation',n?-.4:0);map.setPaintProperty('sat','raster-hue-rotate',n?25:0);map.setPaintProperty('bld','fill-extrusion-color',n?'#2b3347':'#a9a7a2')}}
+function sky(){const n=document.body.classList.contains('night');map.setSky({'sky-color':n?'#060b1d':'#5b9be0','horizon-color':n?'#1b2745':'#cfe4f5','fog-color':n?'#10182c':'#c9d8e4','sky-horizon-blend':.7,'horizon-fog-blend':.6,'fog-ground-blend':.96});q('f3m').style.filter='none';if(map.getLayer('sat')){map.setPaintProperty('sat','raster-brightness-max',n?.36:1);map.setPaintProperty('sat','raster-saturation',n?-.4:0);map.setPaintProperty('sat','raster-hue-rotate',n?25:0);map.setPaintProperty('bld','fill-extrusion-color',n?'#4a5574':['step',['coalesce',['get','render_height'],6],'#d9cdbb',9,'#e6e2da',18,'#c4d3e0'])}}
 const ground=a=>(map&&map.queryTerrainElevation(a))||0;
 function camera(f){const g=ground(f.pos),alt=g+f.alt,top=mode===2,brg=f.cy+view.yaw,back=top?1:mode===1?18:view.back,up=top?600:mode===1?3:view.up;
  const c=move(f.pos,brg+Math.PI,back),camAlt=Math.max(ground(c)+3,alt+up),dep=Math.atan2(camAlt-alt,back),look=Math.max(5,dep/D2R-(top?0:mode===1?2:5))*D2R;
@@ -939,12 +940,12 @@ function auto(route){F.manual=false;F.t.hold=false;if(route){F.t.route=route;F.t
 function manual(){if(F.manual)return;F.manual=true;F.dest=F.t.route.at(-1)||F.dest;F.t.hold=true;F.t.route=[]}
 // чи є будинок на висоті польоту
 let near_=[],nearAt=0;
-function building(f,now){if(f.alt>400)return;if(now-nearAt>500){nearAt=now;near_=map.querySourceFeatures('omt',{sourceLayer:'building'}).flatMap(b=>{const g=b.geometry,rs=g.type==='Polygon'?[g.coordinates[0]]:g.type==='MultiPolygon'?g.coordinates.map(p=>p[0]):[];return rs.filter(r=>Math.abs(r[0][0]-f.pos[0])<.004&&Math.abs(r[0][1]-f.pos[1])<.003).map(r=>({r,h:b.properties.render_height||6}))})}
+function building(f,now){if(f.alt>400)return;if(now-nearAt>500){nearAt=now;near_=map.querySourceFeatures('omt',{sourceLayer:'building'}).flatMap(b=>{const g=b.geometry,rs=g.type==='Polygon'?[g.coordinates[0]]:g.type==='MultiPolygon'?g.coordinates.map(p=>p[0]):[];return rs.filter(r=>Math.abs(r[0][0]-f.pos[0])<.004&&Math.abs(r[0][1]-f.pos[1])<.003).map(r=>({r,h:(b.properties.render_height||6)*1.5}))})}
  return near_.find(b=>f.alt<b.h+1&&inside(f.pos,b.r))}
 function tick(now){const f=F;if(!f||f.done)return;const dt=Math.min(.05,(now-last)/1000);last=now;const t=f.t;
  if(!list.includes(t))return end(stat.down>f.down?'Збито':'Долетів до цілі',false,true);
  let dive=0,speed_=T[t.type][1]*(t.sm||1);
- if(f.manual){const k=1-Math.exp(-dt*3);sx_+=(jx-sx_)*k;sy_+=(jy-sy_)*k;f.brg+=sx_*.9*dt;f.alt=Math.max(0,Math.min(4000,f.alt-sy_*110*dt));f.pos=move(f.pos,f.brg,(70+Math.max(0,sy_)*50)*(t.sm||1)*dt*fast);t.pos=G3.xy(f.pos);t.a=f.brg-Math.PI/2;dive=sy_*.6}
+ if(f.manual){const k=1-Math.exp(-dt*6);sx_+=(jx-sx_)*k;sy_+=(jy-sy_)*k;f.brg+=sx_*.9*dt;const sink=Math.max(120,speed_/3.6*.7,f.alt*.6)*Math.min(Math.max(fast,1),3)*(sy_>0?1:.7);f.alt=Math.max(0,Math.min(4000,f.alt-sy_*sink*dt));f.pos=move(f.pos,f.brg,(70+Math.max(0,sy_)*50)*(t.sm||1)*dt*fast);t.pos=G3.xy(f.pos);t.a=f.brg-Math.PI/2;dive=sy_*(.6+Math.min(.5,sink/900))}
  else{f.pos=G3.ll(t.pos);f.brg+=wrap((t.a||0)+Math.PI/2-f.brg)*Math.min(1,dt*3*Math.min(fast,8));let left=0,a=t.pos;for(const b of t.route){left+=dist(a,b);a=b}
   const h=t.route.length&&left<2?left/2:1;dive=(1-h)*.8;f.alt+=(30+(f.base-30)*h-f.alt)*Math.min(1,dt*(h<1?3:.5))}
  const lag=wrap(f.brg-f.cy);f.cy+=lag*Math.min(1,dt*2.5*Math.min(fast,8));if(mode===3)view.yaw+=dt*.35;camera(f);
@@ -978,23 +979,23 @@ j.onpointerdown=e=>{if(F&&!F.done){manual();j.setPointerCapture(e.pointerId);jm(
 // ——— панель 3D: кнопки, швидкість, час доби ———
 {const st=document.createElement('style');st.textContent=`#f3 .hud,#f3 .bar{display:none!important}#f3ban,#f3top,#f3info,#f3bot{position:absolute;z-index:5;left:0;right:0}
 #f3ban{top:0;padding:calc(3px + env(safe-area-inset-top,0px)) 4px 3px;background:#4a1420e6;color:#fff;font:700 11px system-ui;text-align:center}
-#f3top{top:calc(28px + env(safe-area-inset-top,0px));display:flex;gap:10px;padding:0 10px}
+#f3top{top:calc(10px + env(safe-area-inset-top,0px));display:flex;gap:10px;padding:0 10px}
 #f3 #f3top button,#f3 #f3bot button{background:#10131bcc;color:#fff;border:1px solid #fff3;border-radius:50%;width:48px;height:48px;padding:0;font:20px system-ui}
-#f3info{top:calc(84px + env(safe-area-inset-top,0px));display:grid;gap:6px;justify-items:start;padding:0 10px;right:196px}
+#f3info{top:calc(66px + env(safe-area-inset-top,0px));display:grid;gap:6px;justify-items:start;padding:0 10px;right:196px}
 #f3info #f3h{font:600 12px system-ui;background:#10131bcc;color:#fff;border-radius:10px;padding:8px}#f3info select{background:#10131bcc;color:#fff;border:1px solid #fff3;border-radius:10px;padding:7px;max-width:100%}
-#f3 #f3mm{top:calc(84px + env(safe-area-inset-top,0px))}
+#f3 #f3mm{top:calc(66px + env(safe-area-inset-top,0px))}
 #f3bot{bottom:calc(58px + env(safe-area-inset-bottom,0px));display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 10px}
 #f3 #f3bot button{width:64px;height:64px;font-size:26px;line-height:1}#f3bot small{display:block;font-size:10px}
 #f3tm{flex:1;background:#10131bcc;color:#fff;border-radius:34px;padding:12px 4px;text-align:center;font:700 17px system-ui;touch-action:none}
 #f3 #f3j{bottom:calc(136px + env(safe-area-inset-bottom,0px))}`;document.head.append(st);
-el.insertAdjacentHTML('beforeend','<div id="f3ban">СИМУЛЯЦІЯ · ВИГАДАНІ ДАНІ · НЕ СПРАВЖНЯ ТРИВОГА</div><div id="f3top"><button aria-label="Вийти">✕</button><button aria-label="Камера">👁</button><button aria-label="Мітки">🏷</button><button aria-label="Якість ефектів">✦</button><button aria-label="Звук">🔊</button></div><div id="f3info"></div><div id="f3bot"><button aria-label="Повільніше">−<small>км/год</small></button><div id="f3tm"></div><button aria-label="Швидше">+<small>км/год</small></button></div>');
+el.insertAdjacentHTML('beforeend','<div id="f3top"><button aria-label="Вийти">✕</button><button aria-label="Камера">👁</button><button aria-label="Мітки">🏷</button><button aria-label="Якість ефектів">✦</button><button aria-label="Звук">🔊</button></div><div id="f3info"></div><div id="f3bot"><button aria-label="Повільніше">−<small>км/год</small></button><div id="f3tm"></div><button aria-label="Швидше">+<small>км/год</small></button></div>');
 q('f3info').append(q('f3h'),q('f3s'));
 const[bx,bv,bt,bq,bs]=q('f3top').children,[slow,,quick]=q('f3bot').children,tm3=q('f3tm');
 let off=0,was=null,say_=0;const note3=t=>{tm3.textContent=t;say_=Date.now()+1500};
 bx.onclick=()=>{if(was!==null)document.body.classList.toggle('night',was);was=null;off=0;q('f3x').click()};
 bv.onclick=()=>{mode=mode===0?3:mode===3?2:0;view={yaw:0,back:70,up:13};note3(mode===3?'Обліт':mode===2?'Зверху':'Позаду')};
 bt.onclick=()=>{tags=!tags;note3(tags?'Мітки є':'Без міток')};
-bq.onclick=()=>{quality=(quality+1)%3;map?.setPixelRatio(Math.min(devicePixelRatio,[1,1.4,2][quality]));note3('Якість: '+['низька','середня','висока'][quality])};
+bq.onclick=()=>{quality=(quality+1)%3;map?.setPixelRatio(Math.min(devicePixelRatio,[1,1.6,2.25][quality]));note3('Якість: '+['низька','середня','висока'][quality])};
 bs.onclick=()=>{window.f3mute=!window.f3mute;bs.textContent=window.f3mute?'🔇':'🔊';window.f3mute?ac?.suspend():ac?.resume()};
 addEventListener('pointerdown',()=>{if(window.f3mute)ac?.suspend()});
 const pace=k=>{if(F&&!F.done){F.t.sm=Math.max(.5,Math.min(2.5,(F.t.sm||1)*k));note3(Math.round(T[F.t.type][1]*F.t.sm)+' км/год')}};
