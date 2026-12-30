@@ -816,10 +816,11 @@ let G3=geo(),map,boot,F=null,jx=0,jy=0,sx_=0,sy_=0,last=0,speed='60',mode=0,view
 const script=urls=>urls.reduce((p,u)=>p.catch(()=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>{s.remove();no(Error('не завантажилась бібліотека карти: перевірте інтернет'))};document.head.append(s)})),Promise.reject());
 const lib=async()=>{if(!window.maplibregl)await script(['https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.js','https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js']);if(!window.THREE)await script(['https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js','https://unpkg.com/three@0.160.0/build/three.min.js'])};
 const W=(a,b,c)=>['interpolate',['exponential',1.5],['zoom'],12,a,16,b,20,c];
-function style(){return{version:8,glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',sources:{
+function style(){return{version:8,glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',sources:{gen:{type:'geojson',data:{type:'FeatureCollection',features:[]}},dem2:{type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,maxzoom:13},
  sat:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:128,maxzoom:18,attribution:'Powered by Esri · Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community'},
  omt:{type:'vector',url:'https://tiles.openfreemap.org/planet'},dem:{type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,maxzoom:14}},
- layers:[{id:'bg',type:'background',paint:{'background-color':'#46543f'}},{id:'sat',type:'raster',source:'sat'},
+ layers:[{id:'bg',type:'background',paint:{'background-color':'#46543f'}},{id:'sat',type:'raster',source:'sat',paint:{'raster-contrast':.14,'raster-saturation':.18}},{id:'shade',type:'hillshade',source:'dem2',paint:{'hillshade-exaggeration':.3}},
+  {id:'gwall',type:'fill-extrusion',source:'gen',minzoom:12,paint:{'fill-extrusion-color':['get','w'],'fill-extrusion-height':['get','h']}},{id:'groof',type:'fill-extrusion',source:'gen',minzoom:12,paint:{'fill-extrusion-color':['get','r'],'fill-extrusion-base':['get','h'],'fill-extrusion-height':['+',['get','h'],2.5]}},
   {id:'roads',type:'line',source:'omt','source-layer':'transportation',minzoom:11,filter:['match',['get','class'],['motorway','trunk','primary','secondary','tertiary','minor'],true,false],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['match',['get','class'],['motorway','trunk','primary'],'#ffd98a','#e8e6df'],'line-opacity':.75,'line-width':['interpolate',['linear'],['zoom'],11,.6,14,2,18,9]}},
   {id:'bld',type:'fill-extrusion',source:'omt','source-layer':'building',minzoom:13,filter:['!=',['get','hide_3d'],true],paint:{'fill-extrusion-color':['step',['coalesce',['get','render_height'],6],'#d9cdbb',9,'#e6e2da',18,'#c4d3e0'],'fill-extrusion-height':['*',1.5,['coalesce',['get','render_height'],6]],'fill-extrusion-base':['coalesce',['get','render_min_height'],0]}},
   {id:'names',type:'symbol',source:'omt','source-layer':'place',filter:['match',['get','class'],['city','town','village','suburb'],true,false],layout:{'text-field':['coalesce',['get','name:uk'],['get','name:latin'],['get','name']],'text-font':['Noto Sans Bold'],'text-transform':'uppercase','text-size':['match',['get','class'],'city',18,'town',15,11]},paint:{'text-color':'#fff','text-halo-color':'#000c','text-halo-width':1.6}}]}}
@@ -908,7 +909,7 @@ function make(){return boot||=(async()=>{await lib();if(!make.p){make.p=1;maplib
  map.on('error',e=>{const m=String(e.error&&e.error.message||'');if(/fetch|AJAX|load/i.test(m)&&F)F.nonet=true;console.warn('карта',m)});
  await new Promise((ok,no)=>{const t=setTimeout(()=>no(Error('карта не відповідає: відкрийте файл у Safari або Chrome з інтернетом')),25000);map.once('style.load',()=>{clearTimeout(t);ok()})});
  map.setTerrain({source:'dem',exaggeration:2});map.addLayer(layer,'names');sky()})().catch(e=>{boot=null;if(map){map.remove();map=null}throw e})}
-function sky(){const n=document.body.classList.contains('night');map.setSky({'sky-color':n?'#060b1d':'#5b9be0','horizon-color':n?'#1b2745':'#cfe4f5','fog-color':n?'#10182c':'#c9d8e4','sky-horizon-blend':.7,'horizon-fog-blend':.6,'fog-ground-blend':.96});q('f3m').style.filter='none';if(map.getLayer('sat')){map.setPaintProperty('sat','raster-brightness-max',n?.36:1);map.setPaintProperty('sat','raster-saturation',n?-.4:0);map.setPaintProperty('sat','raster-hue-rotate',n?25:0);map.setPaintProperty('bld','fill-extrusion-color',n?'#4a5574':['step',['coalesce',['get','render_height'],6],'#d9cdbb',9,'#e6e2da',18,'#c4d3e0'])}}
+function sky(){const n=document.body.classList.contains('night');map.setSky({'sky-color':n?'#060b1d':'#5b9be0','horizon-color':n?'#1b2745':'#cfe4f5','fog-color':n?'#10182c':'#c9d8e4','sky-horizon-blend':.7,'horizon-fog-blend':.6,'fog-ground-blend':.96});q('f3m').style.filter='none';if(map.getLayer('sat')){map.setPaintProperty('sat','raster-brightness-max',n?.36:1);map.setPaintProperty('sat','raster-saturation',n?-.4:.18);map.setPaintProperty('gwall','fill-extrusion-color',n?'#3b4463':['get','w']);map.setPaintProperty('groof','fill-extrusion-color',n?'#2a2f45':['get','r']);map.setPaintProperty('sat','raster-hue-rotate',n?25:0);map.setPaintProperty('bld','fill-extrusion-color',n?'#4a5574':['step',['coalesce',['get','render_height'],6],'#d9cdbb',9,'#e6e2da',18,'#c4d3e0'])}}
 const ground=a=>(map&&map.queryTerrainElevation(a))||0;
 function camera(f){const g=ground(f.pos),alt=g+f.alt,top=mode===2,brg=f.cy+view.yaw,back=top?1:mode===1?18:view.back,up=top?600:mode===1?3:view.up;
  const c=move(f.pos,brg+Math.PI,back),camAlt=Math.max(ground(c)+3,alt+up),dep=Math.atan2(camAlt-alt,back),look=Math.max(5,dep/D2R-(top?0:mode===1?2:5))*D2R;
@@ -932,12 +933,27 @@ function mini(f){const t=f.t,at=t.pos,end=f.manual?f.dest:t.route.at(-1),k=kmk()
 let fast=1;const setFast=v=>{fast=v;sim(String(v));q('f3sp').textContent='Швидкість ×'+v};q('f3sp').onclick=()=>setFast(fast===1?10:fast===10?60:1);
 window.fly3d=t=>{G3=geo();
  q('f3s').innerHTML='<option value="">Курс на…</option>'+C.map((c,i)=>[c.n,i]).sort((a,b)=>a[0].localeCompare(b[0],'uk')).map(([n,i])=>`<option value="${i}">${n}</option>`).join('');
- speed=$('sp').value;setFast(Math.min(60,+speed||1));jx=jy=sx_=sy_=0;mode=0;view={yaw:0,back:70,up:13};boomAt=null;
+ genAt=null;genT=0;speed=$('sp').value;setFast(1);jx=jy=sx_=sy_=0;mode=0;view={yaw:0,back:70,up:13};boomAt=null;
  const high=/^(bal|zir|kin|isk|kn24|fp7|fp9|mig)/.test(t.type),f=F={t,pos:G3.ll(t.pos),brg:(t.a||0)+Math.PI/2,base:high?2500:/^(x|kal|fla|rak|kas)/.test(t.type)?600:900,alt:null,manual:false,dest:null,down:stat.down};
  f.alt=f.base;f.cy=f.brg;el.style.display='block';q('f3e').style.display='none';q('f3h').textContent='Завантаження міст…';mini(f);
  make().then(()=>{if(F!==f)return;map.resize();sky();camera(f);last=performance.now();requestAnimationFrame(tick)}).catch(e=>{if(F===f)q('f3h').textContent='3D не запустилося: '+e.message});return true};
 function auto(route){F.manual=false;F.t.hold=false;if(route){F.t.route=route;F.t.loop=true}}
 function manual(){if(F.manual)return;F.manual=true;F.dest=F.t.route.at(-1)||F.dest;F.t.hold=true;F.t.route=[]}
+// приватні будинки вздовж вулиць там, де в OpenStreetMap їх не намальовано
+let genAt=null,genT=0;
+function houses(f,now){const mx=111320*Math.cos(f.pos[1]*D2R),my=111320;
+ if(now-genT<1200||genAt&&Math.hypot((f.pos[0]-genAt[0])*mx,(f.pos[1]-genAt[1])*my)<500)return;genT=now;
+ const q_=(l)=>map.querySourceFeatures('omt',{sourceLayer:l}),rings=g=>g.type==='Polygon'?[g.coordinates[0]]:g.type==='MultiPolygon'?g.coordinates.map(p=>p[0]):[];
+ const res=q_('landuse').filter(x=>/residential|suburb|neighbourhood/.test(x.properties.class)).flatMap(x=>rings(x.geometry));
+ const cell=p=>Math.round(p[0]*mx/28)+':'+Math.round(p[1]*my/28),busy=new Set();
+ for(const b of q_('building'))for(const r of rings(b.geometry))for(const p of r)busy.add(cell(p));
+ const out=[],walls=['#e8e0cf','#d8c3a5','#c9d2d6','#b9785f','#efe9dc'],roofs=['#8e3b2f','#6d4a3a','#4d5560','#a8552f','#3f6b52'];
+ for(const road of q_('transportation')){if(!/^(minor|service|tertiary)$/.test(road.properties.class))continue;const g=road.geometry,lines=g.type==='LineString'?[g.coordinates]:g.type==='MultiLineString'?g.coordinates:[];
+  for(const L of lines)for(let i=1;i<L.length&&out.length<2500;i++){const a=L[i-1],b=L[i],dx=(b[0]-a[0])*mx,dy=(b[1]-a[1])*my,len=Math.hypot(dx,dy);if(len<20||Math.hypot((a[0]-f.pos[0])*mx,(a[1]-f.pos[1])*my)>1800)continue;const ux=dx/len,uy=dy/len;
+   for(let d=16;d<len-8;d+=34)for(const side of[-1,1]){const at=(u,v)=>[a[0]+(ux*(d+u)-uy*side*(22+v))/mx,a[1]+(uy*(d+u)+ux*side*(22+v))/my],c=at(0,0),k=cell(c);
+    if(busy.has(k)||!res.some(r=>inside(c,r)))continue;busy.add(k);const h=hash(Math.round(c[0]*1e5),Math.round(c[1]*1e5)),ring=[at(-6,-4),at(6,-4),at(6,4),at(-6,4),at(-6,-4)];
+    out.push({type:'Feature',properties:{h:3+h*3,w:walls[h*97%5|0],r:roofs[h*53%5|0]},geometry:{type:'Polygon',coordinates:[ring]}})}}}
+ if(out.length){genAt=f.pos;map.getSource('gen').setData({type:'FeatureCollection',features:out})}}
 // чи є будинок на висоті польоту
 let near_=[],nearAt=0;
 function building(f,now){if(f.alt>400)return;if(now-nearAt>500){nearAt=now;near_=map.querySourceFeatures('omt',{sourceLayer:'building'}).flatMap(b=>{const g=b.geometry,rs=g.type==='Polygon'?[g.coordinates[0]]:g.type==='MultiPolygon'?g.coordinates.map(p=>p[0]):[];return rs.filter(r=>Math.abs(r[0][0]-f.pos[0])<.004&&Math.abs(r[0][1]-f.pos[1])<.003).map(r=>({r,h:(b.properties.render_height||6)*1.5}))})}
@@ -945,15 +961,15 @@ function building(f,now){if(f.alt>400)return;if(now-nearAt>500){nearAt=now;near_
 function tick(now){const f=F;if(!f||f.done)return;const dt=Math.min(.05,(now-last)/1000);last=now;const t=f.t;
  if(!list.includes(t))return end(stat.down>f.down?'Збито':'Долетів до цілі',false,true);
  let dive=0,speed_=T[t.type][1]*(t.sm||1);
- if(f.manual){const k=1-Math.exp(-dt*6);sx_+=(jx-sx_)*k;sy_+=(jy-sy_)*k;f.brg+=sx_*.9*dt;const sink=Math.max(120,speed_/3.6*.7,f.alt*.6)*Math.min(Math.max(fast,1),3)*(sy_>0?1:.7);f.alt=Math.max(0,Math.min(4000,f.alt-sy_*sink*dt));f.pos=move(f.pos,f.brg,(70+Math.max(0,sy_)*50)*(t.sm||1)*dt*fast);t.pos=G3.xy(f.pos);t.a=f.brg-Math.PI/2;dive=sy_*(.6+Math.min(.5,sink/900))}
+ if(f.manual){const k=1-Math.exp(-dt*6);sx_+=(jx-sx_)*k;sy_+=(jy-sy_)*k;f.brg+=sx_*.9*dt;const sink=Math.max(120,speed_/3.6*.7,f.alt*.6)*Math.min(Math.max(fast,1),3)*(sy_>0?1:.7);f.alt=Math.max(0,Math.min(4000,f.alt-sy_*sink*dt));const goal=speed_/3.6*(1+sy_*(sy_>0?.25:.15));f.v=(f.v||speed_/3.6)+(goal-(f.v||speed_/3.6))*Math.min(1,dt*.8);f.pos=move(f.pos,f.brg,f.v*dt*fast);t.pos=G3.xy(f.pos);t.a=f.brg-Math.PI/2;dive=sy_*(.6+Math.min(.5,sink/900))}
  else{f.pos=G3.ll(t.pos);f.brg+=wrap((t.a||0)+Math.PI/2-f.brg)*Math.min(1,dt*3*Math.min(fast,8));let left=0,a=t.pos;for(const b of t.route){left+=dist(a,b);a=b}
   const h=t.route.length&&left<2?left/2:1;dive=(1-h)*.8;f.alt+=(30+(f.base-30)*h-f.alt)*Math.min(1,dt*(h<1?3:.5))}
- const lag=wrap(f.brg-f.cy);f.cy+=lag*Math.min(1,dt*2.5*Math.min(fast,8));if(mode===3)view.yaw+=dt*.35;camera(f);
+ const lag=wrap(f.brg-f.cy);f.cy+=lag*Math.min(1,dt*2.5*Math.min(fast,8));if(mode===3)view.yaw+=dt*.35;camera(f);houses(f,now);
  el.classList.toggle('stars',document.body.classList.contains('night')&&mode!==2);
  const others=list.filter(o=>o!==t&&!o.lost&&dist(o.pos,t.pos)*kmk()<12).slice(0,12).map(o=>{const p=G3.ll(o.pos);return{k:o.type,ll:p,alt:ground(p)+f.base,brg:(o.a||0)+Math.PI/2}});
  objs.length=0;objs.push({k:t.type,ll:f.pos,alt:ground(f.pos)+f.alt,brg:f.brg,pitch:-dive*.5,roll:Math.max(-.7,Math.min(.7,(f.manual?sx_*.6:0)+lag*1.2))},...others);
  if(now-(f.mm||0)>200){f.mm=now;mini(f)}
- q('f3h').textContent=`${T[t.type][0]} · ${Math.round(f.alt)} м · ${Math.round(speed_)} км/год${f.manual?' · ручне':''}${f.nonet?(loaded?' · слабкий зв\'язок з картою':' · карта не завантажується, відкрийте файл у Safari або Chrome'):''}`;
+ q('f3h').textContent=`${T[t.type][0]} · ${Math.round(f.alt)} м · ${Math.round(f.manual&&f.v?f.v*3.6:speed_)} км/год${f.manual?' · ручне':''}${f.nonet?(loaded?' · слабкий зв\'язок з картою':' · карта не завантажується, відкрийте файл у Safari або Chrome'):''}`;
  if(f.manual){const b=building(f,now);if(b||f.alt<=8){list=list.filter(x=>x!==t);stat.hit++;const w=b?'влучання по будинку':'падіння на землю';window.hit3d?.(t,w);return end(w[0].toUpperCase()+w.slice(1),true,true)}}
  map.triggerRepaint();requestAnimationFrame(tick)}
 function end(title,boomIt,flash){const f=F;f.done=true;const p=G3.xy(f.pos),u=unit(p),near=C.reduce((a,b)=>dist(p,b.p)<dist(p,a.p)?b:a),km=Math.round(dist(p,near.p)*kmk());
