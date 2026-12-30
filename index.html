@@ -793,8 +793,10 @@ const st0=step;step=dt=>{for(const t of list)if(t.route.length&&t.route!==t.cr&&
 <script>
 // ——— 3D-камера: справжні міста (OpenStreetMap / OpenFreeMap), рельєф, моделі як на карті, мінікарта ———
 {const css=document.createElement('style');css.textContent=`#f3m{position:absolute!important;inset:0}#f3 .hud{z-index:3}#f3 .bar,#f3j{z-index:2}#f3mm{position:absolute;right:8px;top:calc(64px + env(safe-area-inset-top,0px));width:180px;height:150px;border:2px solid #fff8;border-radius:12px;z-index:4;pointer-events:none}
-#f3 .maplibregl-ctrl-attrib{font-size:9px;color:#222}`;document.head.append(css);
-const el=document.createElement('div');el.id='f3';el.innerHTML='<div id="f3m"></div><div class="hud"><div id="f3h"></div><button id="f3x">Вийти</button></div><div class="bar"><select id="f3s" aria-label="Курс на місто"></select><button id="f3v">Камера</button></div><canvas id="f3mm" width="360" height="300"></canvas><div id="f3j"><div id="f3k"></div></div><div id="f3e"></div>';document.body.append(el);
+#f3 .maplibregl-ctrl-attrib{font-size:9px;color:#222}
+#f3tg,#f3st{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}#f3st{bottom:72%;display:none;opacity:.8;background-image:radial-gradient(1.5px 1.5px at 20px 30px,#fff,#0000),radial-gradient(1px 1px at 90px 80px,#fff,#0000),radial-gradient(1px 1px at 150px 15px,#cdf,#0000);background-size:190px 130px}#f3.stars #f3st{display:block}
+.tg{position:absolute;transform:translate(-50%,-50%);text-align:center;color:#fff;font:700 13px system-ui;text-shadow:0 0 3px #000,0 0 3px #000}.tg i{display:block;width:36px;height:36px;margin:auto;border-radius:50%;background:#d8394f;border:2px solid #fff}`;document.head.append(css);
+const el=document.createElement('div');el.id='f3';el.innerHTML='<div id="f3m"></div><div id="f3st"></div><div id="f3tg"></div><div class="hud"><div id="f3h"></div><button id="f3x">Вийти</button></div><div class="bar"><select id="f3s" aria-label="Курс на місто"></select><button id="f3v">Камера</button></div><canvas id="f3mm" width="360" height="300"></canvas><div id="f3j"><div id="f3k"></div></div><div id="f3e"></div>';document.body.append(el);
 const q=id=>document.getElementById(id),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),D2R=Math.PI/180;
 const sim=v=>{$('sp').value=v;$('sp').dispatchEvent(new Event('change',{bubbles:true}))};
 const move=(a,brg,m)=>[a[0]+Math.sin(brg)*m/(111320*Math.cos(a[1]*D2R)),a[1]+Math.cos(brg)*m/111320];
@@ -810,24 +812,46 @@ const geo=()=>{const L=window.LAND;if(!L)return{ll:p=>[22.14+(p[0]-95)/58.6,52.3
  if(!proj[L]){const A=[],B=[];for(const s of REF[L].split(';')){const[n,x,y]=s.split(','),c=C.find(c=>c.n===n);if(c){A.push([c.p[0]/100,c.p[1]/100]);B.push([+x/10,+y/10])}}
   const f=tps(A,B),g=tps(B,A);proj[L]={ll:p=>f([p[0]/100,p[1]/100]).map(v=>v*10),xy:a=>g([a[0]/10,a[1]/10]).map(v=>v*100)}}return proj[L]};
 const kmk=()=>window.LAND=='США'?4:window.LAND?4.3:1.25;
-let G3=geo(),map,boot,F=null,jx=0,jy=0,sx_=0,sy_=0,last=0,speed='60',mode=0,view={yaw:0,back:52,up:19},boomAt=null;
+let G3=geo(),map,boot,F=null,jx=0,jy=0,sx_=0,sy_=0,last=0,speed='60',mode=0,view={yaw:0,back:70,up:13},boomAt=null;
 const script=urls=>urls.reduce((p,u)=>p.catch(()=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>{s.remove();no(Error('не завантажилась бібліотека карти: перевірте інтернет'))};document.head.append(s)})),Promise.reject());
 const lib=async()=>{if(!window.maplibregl)await script(['https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.js','https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js']);if(!window.THREE)await script(['https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js','https://unpkg.com/three@0.160.0/build/three.min.js'])};
 const W=(a,b,c)=>['interpolate',['exponential',1.5],['zoom'],12,a,16,b,20,c];
-function style(){const road=(id,classes,color,w,extra=0)=>({id,type:'line',source:'omt','source-layer':'transportation',filter:['match',['get','class'],classes,true,false],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':color,'line-width':W(...w)}}),
- fill=(id,sl,color,filter)=>({id,type:'fill',source:'omt','source-layer':sl,...(filter&&{filter}),paint:{'fill-color':color}}),cls=a=>['match',['get','class'],a,true,false];
- return{version:8,glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',sources:{omt:{type:'vector',url:'https://tiles.openfreemap.org/planet'},dem:{type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,maxzoom:14}},
- layers:[{id:'bg',type:'background',paint:{'background-color':'#9bb274'}},
-  fill('farm','landcover','#b8b777',cls(['farmland'])),fill('grass','landcover','#8fae62',cls(['grass','wetland'])),fill('wood','landcover','#4f7a3a',cls(['wood'])),fill('town','landuse','#c9c2b4',cls(['residential','suburb','neighbourhood','commercial','retail'])),fill('ind','landuse','#b4adb4',cls(['industrial','railway','military'])),fill('park','park','#7fa857'),fill('water','water','#4a82b4'),
-  {id:'river',type:'line',source:'omt','source-layer':'waterway',paint:{'line-color':'#4a82b4','line-width':W(1,6,30)}},fill('aero','aeroway','#8d8d92',['==',['geometry-type'],'Polygon']),
-  road('paths',['path','track'],'#d8cfae',[.3,1.5,8]),road('minor',['minor','service'],'#f2efe8',[.6,6,40]),road('main',['primary','secondary','tertiary'],'#ffe29a',[1.5,10,60]),road('big',['motorway','trunk'],'#f6a85a',[2.5,14,80]),road('rail',['rail','transit'],'#55555f',[.6,2,10]),
-  {id:'bld',type:'fill-extrusion',source:'omt','source-layer':'building',minzoom:13,filter:['!=',['get','hide_3d'],true],paint:{'fill-extrusion-color':['interpolate',['linear'],['coalesce',['get','render_height'],6],0,'#d9b99b',9,'#ded6c8',20,'#c3c9d1',50,'#9fb1c6',150,'#7f98b8'],'fill-extrusion-height':['coalesce',['get','render_height'],6],'fill-extrusion-base':['coalesce',['get','render_min_height'],0],'fill-extrusion-vertical-gradient':true}},
-  {id:'names',type:'symbol',source:'omt','source-layer':'place',filter:cls(['city','town','village','suburb']),layout:{'text-field':['coalesce',['get','name:uk'],['get','name:latin'],['get','name']],'text-font':['Noto Sans Bold'],'text-size':['match',['get','class'],'city',20,'town',15,12]},paint:{'text-color':'#fff','text-halo-color':'#000a','text-halo-width':1.6}}]}}
+function style(){return{version:8,glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',sources:{
+ sat:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:18,attribution:'Powered by Esri · Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community'},
+ omt:{type:'vector',url:'https://tiles.openfreemap.org/planet'},dem:{type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,maxzoom:14}},
+ layers:[{id:'bg',type:'background',paint:{'background-color':'#46543f'}},{id:'sat',type:'raster',source:'sat'},
+  {id:'bld',type:'fill-extrusion',source:'omt','source-layer':'building',minzoom:14,filter:['!=',['get','hide_3d'],true],paint:{'fill-extrusion-color':'#a9a7a2','fill-extrusion-height':['coalesce',['get','render_height'],6],'fill-extrusion-base':['coalesce',['get','render_min_height'],0]}},
+  {id:'names',type:'symbol',source:'omt','source-layer':'place',filter:['match',['get','class'],['city','town'],true,false],layout:{'text-field':['coalesce',['get','name:uk'],['get','name:latin'],['get','name']],'text-font':['Noto Sans Bold'],'text-transform':'uppercase','text-size':14},paint:{'text-color':'#fff','text-halo-color':'#000c','text-halo-width':1.6}}]}}
 // ——— моделі: той самий силует, що й значок на звичайній карті, тільки об'ємний ———
 let TH,ren,scene,camT,boomPts;const models={},objs=[];
 function outline(d){const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.style.cssText='position:absolute;width:0;height:0';document.body.append(svg);
  const rings=d.split(/(?=M)/).filter(Boolean).map(s=>{const p=document.createElementNS(ns,'path');p.setAttribute('d',s);svg.append(p);const L=p.getTotalLength(),n=Math.max(24,Math.min(160,Math.ceil(L))),o=[];for(let i=0;i<n;i++){const a=p.getPointAtLength(L*i/n);o.push([a.x,a.y])}return o});svg.remove();return rings}
-function model(k){if(models[k])return models[k];const d=I[k]||I.sha,rings=outline(d),g=new TH.Group(),v2=p=>new TH.Vector2(p[0],p[1]);
+// Shahed-136: трикутне крило, циліндричний фюзеляж, кілі на кінцях крила, поршневий мотор і штовхальний гвинт (метри, ніс по -y)
+function shahed(){const g=new TH.Group(),mat=c=>new TH.MeshLambertMaterial({color:c,side:TH.DoubleSide}),skin=mat('#c9cbc4'),under=mat('#a9aca6'),dark=mat('#2b2c2e'),metal=mat('#80848a'),wood=mat('#8a5a32');
+ const add=(geo,m,x=0,y=0,z=0,p=g)=>{const o=new TH.Mesh(geo,m);o.position.set(x,y,z);p.add(o);return o},V=(a,b)=>new TH.Vector2(a,b),line=new TH.LineBasicMaterial({color:'#55585a'});
+ add(new TH.LatheGeometry([[0,-1.9],[.08,-1.86],[.15,-1.75],[.2,-1.55],[.22,-1.25],[.22,1.05],[.19,1.3],[.13,1.42],[0,1.43]].map(a=>V(...a)),28),skin);
+ add(new TH.SphereGeometry(.07,16,10),dark,0,-1.86,0);
+ const wing=new TH.ExtrudeGeometry(new TH.Shape([V(0,-1.05),V(.24,-.8),V(1.25,.85),V(1.25,1.2),V(.2,1.12),V(-.2,1.12),V(-1.25,1.2),V(-1.25,.85),V(-.24,-.8)]),{depth:.04,bevelEnabled:true,bevelThickness:.025,bevelSize:.02,bevelSegments:2});
+ wing.translate(0,0,-.02);add(wing,skin);g.add(new TH.LineSegments(new TH.EdgesGeometry(wing,30),line));
+ for(const x of[-.75,-.4,.4,.75]){add(new TH.BoxGeometry(.012,.85,.006),under,x,.62,.048)}
+ for(const n of[-1,1]){add(new TH.BoxGeometry(.7,.012,.008),dark,n*.72,.96,.048);
+  const fin=new TH.ExtrudeGeometry(new TH.Shape([V(.68,-.28),V(1.05,.36),V(1.24,.36),V(1.24,-.28),V(1.05,-.2)]),{depth:.035,bevelEnabled:false});
+  fin.rotateX(Math.PI/2);fin.rotateZ(Math.PI/2);add(fin,skin,n*1.265-.018,0,0);{const l=new TH.LineSegments(new TH.EdgesGeometry(fin,30),line);l.position.x=n*1.265-.018;g.add(l)}}
+ add(new TH.CylinderGeometry(.13,.15,.2,20),dark,0,1.5,0);
+ for(const n of[-1,1]){add(new TH.CylinderGeometry(.075,.075,.2,14),metal,n*.21,1.5,0).rotation.z=Math.PI/2;for(let i=0;i<4;i++)add(new TH.CylinderGeometry(.095,.095,.012,14),dark,n*(.16+i*.04),1.5,0).rotation.z=Math.PI/2;
+  add(new TH.CylinderGeometry(.025,.025,.25,8),dark,n*.12,1.55,-.13)}
+ add(new TH.BoxGeometry(.012,.14,.16),dark,0,-.55,.28);add(new TH.CylinderGeometry(.01,.01,.18,6),dark,0,.35,.3).rotation.x=Math.PI/2;
+ const prop=new TH.Group();prop.position.set(0,1.7,0);g.add(prop);add(new TH.ConeGeometry(.055,.16,14),metal,0,.06,0,prop);
+ for(const n of[-1,1])add(new TH.SphereGeometry(1,16,8),wood,n*.24,0,0,prop).scale.set(.23,.012,.042);
+ prop.userData.spin='y';g.userData.prop=prop;return g}
+function wrapModel(g,k){const root=new TH.Group(),s=new TH.Scene();root.add(g);s.add(root,new TH.HemisphereLight(0xffffff,0x555566,2.2));const sun=new TH.DirectionalLight(0xffffff,1.6);sun.position.set(-1,1,2);s.add(sun);return models[k]={s,root,g}}
+function jet(g){const p=g.userData.prop;g.remove(p);delete g.userData.prop;
+ const pod=new TH.Mesh(new TH.CylinderGeometry(.13,.15,.9,18),new TH.MeshLambertMaterial({color:'#24262a'}));pod.position.set(0,1.05,.3);g.add(pod);
+ const glow=(color,op)=>new TH.MeshBasicMaterial({color,transparent:true,opacity:op,blending:TH.AdditiveBlending,depthWrite:false,side:TH.DoubleSide}),fl=new TH.Group();fl.position.set(0,1.52,.3);g.add(fl);
+ for(const[r,l,c,a]of[[.24,3.6,'#ff5a14',.35],[.16,2.4,'#ffa033',.6],[.09,1.3,'#fff1c4',.95]]){const m=new TH.Mesh(new TH.ConeGeometry(r,l,18,1,true),glow(c,a));m.position.y=l/2;fl.add(m)}
+ const cv=document.createElement('canvas');cv.width=cv.height=64;const x=cv.getContext('2d'),gr=x.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'#fff');gr.addColorStop(.25,'#ffd27acc');gr.addColorStop(1,'#ff6a0000');x.fillStyle=gr;x.fillRect(0,0,64,64);
+ const hm=glow('#ffffff',1);hm.map=new TH.CanvasTexture(cv);const h=new TH.Mesh(new TH.PlaneGeometry(1.5,1.5),hm);h.rotation.x=Math.PI/2;h.position.y=.08;fl.add(h);g.userData.flame=fl}
+function model(k){if(models[k])return models[k];if(k==='sha'||k==='rea'){const g=shahed();if(k==='rea')jet(g);g.scale.setScalar(3.1);return wrapModel(g,k)}const d=I[k]||I.sha,rings=outline(d),g=new TH.Group(),v2=p=>new TH.Vector2(p[0],p[1]);
  const col=(window.COL||{})[k],body=new TH.MeshLambertMaterial({color:col&&col!=='#000'?col:'#57525a',side:TH.DoubleSide}),edge=new TH.LineBasicMaterial({color:0xffffff});
  const shapes=[];for(const r of rings){const host=shapes.find(s=>r.every(p=>inside(p,s.r)));if(host)host.s.holes.push(new TH.Path(r.map(v2)));else shapes.push({r,s:new TH.Shape(r.map(v2))})}
  for(const{s}of shapes){const e=new TH.ExtrudeGeometry(s,{depth:1.8,bevelEnabled:true,bevelThickness:.6,bevelSize:.35,bevelSegments:2});e.translate(0,0,-.9);g.add(new TH.Mesh(e,body),new TH.LineSegments(new TH.EdgesGeometry(e,40),edge))}
@@ -835,12 +859,24 @@ function model(k){if(models[k])return models[k];const d=I[k]||I.sha,rings=outlin
   const f=new TH.Mesh(new TH.CapsuleGeometry(r,len*.82-2*r,6,16),body);f.position.set(0,(y0+y1)/2,.4);g.add(f);
   const fin=new TH.Shape([new TH.Vector2(0,0),new TH.Vector2(7,0),new TH.Vector2(7,6),new TH.Vector2(4,6)]),fg=new TH.ExtrudeGeometry(fin,{depth:.6,bevelEnabled:false});fg.rotateX(Math.PI/2);fg.rotateZ(Math.PI/2);const t=new TH.Mesh(fg,body);t.position.set(-.3,y1-8,r*.6);g.add(t)}
  if(['sha','fp1','lyu','uav','unk'].includes(k)){const ys=rings.flat().map(p=>p[1]),p=new TH.Mesh(new TH.BoxGeometry(11,.5,1.2),new TH.MeshLambertMaterial({color:0x777777}));p.position.set(0,k==='uav'?0:Math.max(...ys)+.8,k==='uav'?3:0);if(k!=='uav')p.geometry=new TH.BoxGeometry(11,.5,1.2);else p.geometry=new TH.BoxGeometry(9,9,.3);p.userData.spin=k==='uav'?'z':'y';g.add(p);g.userData.prop=p}
- const root=new TH.Group(),s=new TH.Scene();g.scale.setScalar(.26);root.add(g);s.add(root,new TH.HemisphereLight(0xffffff,0x555566,2.2));const sun=new TH.DirectionalLight(0xffffff,1.6);sun.position.set(-1,1,2);s.add(sun);
- return models[k]={s,root,g}}
+ g.scale.setScalar(.26);return wrapModel(g,k)}
+let puff,sky_;const hash=(a,b)=>{const v=Math.sin(a*127.1+b*311.7)*43758.5453;return v-Math.floor(v)};
+function clouds(main,place){if(!F)return;
+ if(!puff){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');for(let i=0;i<40;i++){const px=30+hash(i,1)*68,py=48+hash(i,2)*32,r=12+hash(i,3)*16,g=x.createRadialGradient(px,py,0,px,py,r);g.addColorStop(0,'#ffffff55');g.addColorStop(1,'#fff0');x.fillStyle=g;x.fillRect(0,0,128,128)}
+  puff=new TH.Mesh(new TH.PlaneGeometry(1,1),new TH.MeshBasicMaterial({map:new TH.CanvasTexture(c),transparent:true,depthWrite:false,side:TH.DoubleSide}));sky_=new TH.Scene();sky_.add(puff)}
+ const n=document.body.classList.contains('night'),S=.025,gx=Math.floor(F.pos[0]/S),gy=Math.floor(F.pos[1]/S),list_=[];
+ for(let i=-6;i<=6;i++)for(let j=-6;j<=6;j++){const a=gx+i,b=gy+j;if(hash(a,b)>.22)continue;const ll=[(a+hash(a,b+7))*S,(b+hash(a+7,b))*S];list_.push({ll,d:Math.hypot(ll[0]-F.pos[0],ll[1]-F.pos[1]),a,b})}
+ puff.material.color.set(n?'#8793b5':'#ffffff');puff.rotation.set(Math.PI/2,0,F.cy,'ZXY');
+ for(const c of list_.sort((p,q_)=>q_.d-p.d)){const w=500+hash(c.a,c.b+3)*900;puff.scale.set(w,w*.4,1);puff.material.opacity=Math.min(.85,c.d*250);camT.projectionMatrix=main.clone().multiply(place(c.ll,Math.max(250,F.base*.6)+hash(c.a+3,c.b)*150,1));ren.resetState();ren.render(sky_,camT)}}
+function marks(main){const box=q('f3tg');box.innerHTML='';if(!F||F.done)return;const W_=box.clientWidth,H=box.clientHeight,k=kmk();
+ for(const o of list.filter(o=>o!==F.t&&!o.lost).map(o=>({o,d:dist(o.pos,F.t.pos)*k})).sort((a,b)=>a.d-b.d).slice(0,8)){
+  const ll=G3.ll(o.o.pos),c=maplibregl.MercatorCoordinate.fromLngLat(ll,ground(ll)+F.base),v=new TH.Vector4(c.x,c.y,c.z,1).applyMatrix4(main);if(v.w<=0)continue;
+  const x=(v.x/v.w+1)/2*W_,y=(1-v.y/v.w)/2*H;if(x<0||x>W_||y<0||y>H)continue;
+  box.insertAdjacentHTML('beforeend',`<div class="tg" style="left:${x}px;top:${y}px"><i><svg viewBox="-16 -16 32 32"><path fill="#fff" transform="rotate(${((o.o.a||0)+Math.PI/2-F.cy)/D2R})" d="M0-12L10 9 2 6 0 11-2 6-10 9Z"/></svg></i>${o.d<10?o.d.toFixed(1):Math.round(o.d)} км</div>`)}}
 const layer={id:'drones',type:'custom',renderingMode:'3d',onAdd(m,gl){TH=THREE;ren=new TH.WebGLRenderer({canvas:m.getCanvas(),context:gl,antialias:true});ren.autoClear=false;camT=new TH.Camera()},
  render(gl,args){const main=new TH.Matrix4().fromArray(args.defaultProjectionData.mainMatrix),now=performance.now();
   const place=(ll,alt,s)=>{const c=maplibregl.MercatorCoordinate.fromLngLat(ll,alt),u=c.meterInMercatorCoordinateUnits()*s;return new TH.Matrix4().makeTranslation(c.x,c.y,c.z).scale(new TH.Vector3(u,u,u))};
-  for(const o of objs){const m=model(o.k);if(m.g.userData.prop)m.g.userData.prop.rotation[m.g.userData.prop.userData.spin]=now/25;m.root.rotation.set(-(o.pitch||0),o.roll||0,o.brg,'ZXY');camT.projectionMatrix=main.clone().multiply(place(o.ll,o.alt,1));ren.resetState();ren.render(m.s,camT)}
+  clouds(main,place);marks(main);for(const o of objs){const m=model(o.k);if(m.g.userData.flame)m.g.userData.flame.scale.set(1,.9+Math.random()*.2,1);if(m.g.userData.prop)m.g.userData.prop.rotation[m.g.userData.prop.userData.spin]=now/25;m.root.rotation.set(-(o.pitch||0),o.roll||0,o.brg,'ZXY');camT.projectionMatrix=main.clone().multiply(place(o.ll,o.alt,1));ren.resetState();ren.render(m.s,camT)}
   if(boomAt){const t=(now-boomAt.t)/1000;if(t>3){boomAt=null}else{if(!boomPts){const n=260,v=new Float32Array(n*3),g=new TH.BufferGeometry();g.setAttribute('position',new TH.BufferAttribute(v,3));const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),gr=x.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'#fff');gr.addColorStop(1,'#fff0');x.fillStyle=gr;x.fillRect(0,0,64,64);
       const pts=new TH.Points(g,new TH.PointsMaterial({size:16,sizeAttenuation:false,map:new TH.CanvasTexture(c),transparent:true,depthWrite:false})),s=new TH.Scene();s.add(pts);boomPts={s,pts,dir:Array.from({length:n},()=>{const a=Math.random()*6.283,z=Math.random(),r=8+Math.random()*30;return[Math.cos(a)*r*(1-z*.6),Math.sin(a)*r*(1-z*.6),z*r*1.6]})}}
     const a=boomPts.pts.geometry.attributes.position,k=1-Math.exp(-t*2);boomPts.dir.forEach((d,i)=>a.setXYZ(i,d[0]*k,d[1]*k,d[2]*k+t*6));a.needsUpdate=true;boomPts.pts.geometry.computeBoundingSphere();const m=boomPts.pts.material;m.color.setRGB(1,Math.max(.25,.75-t*.3),Math.max(.15,.3-t*.2));m.opacity=Math.max(0,1-t/3);camT.projectionMatrix=main.clone().multiply(place(boomAt.ll,boomAt.alt,1));ren.resetState();ren.render(boomPts.s,camT)}}
@@ -860,7 +896,7 @@ function make(){return boot||=(async()=>{await lib();if(!make.p){make.p=1;maplib
  map.setTerrain({source:'dem',exaggeration:1});map.addLayer(layer,'names');sky()})().catch(e=>{boot=null;if(map){map.remove();map=null}throw e})}
 function sky(){const n=document.body.classList.contains('night');map.setSky({'sky-color':n?'#060b1d':'#5b9be0','horizon-color':n?'#1b2745':'#cfe4f5','fog-color':n?'#10182c':'#c9d8e4','sky-horizon-blend':.7,'horizon-fog-blend':.6,'fog-ground-blend':.85});q('f3m').style.filter=n?'brightness(.6) saturate(.75)':'none'}
 const ground=a=>(map&&map.queryTerrainElevation(a))||0;
-function camera(f){const g=ground(f.pos),alt=g+f.alt,top=mode===2,brg=f.brg+view.yaw,back=top?1:mode===1?18:view.back,up=top?600:mode===1?3:view.up;
+function camera(f){const g=ground(f.pos),alt=g+f.alt,top=mode===2,brg=f.cy+view.yaw,back=top?1:mode===1?18:view.back,up=top?600:mode===1?3:view.up;
  const c=move(f.pos,brg+Math.PI,back),camAlt=Math.max(ground(c)+3,alt+up),dep=Math.atan2(camAlt-alt,back),look=Math.max(5,dep/D2R-(top?0:mode===1?2:5))*D2R;
  const tg=ground(move(c,brg,(camAlt-g)/Math.tan(look))),dist_=(camAlt-tg)/Math.tan(look);
  map.jumpTo(map.calculateCameraOptionsFromTo(new maplibregl.LngLat(...c),camAlt,new maplibregl.LngLat(...move(c,brg,Math.max(1,dist_))),tg))}
@@ -881,9 +917,9 @@ function mini(f){const t=f.t,at=t.pos,end=f.manual?f.dest:t.route.at(-1),k=kmk()
 // ——— політ ———
 window.fly3d=t=>{G3=geo();
  q('f3s').innerHTML='<option value="">Курс на…</option>'+C.map((c,i)=>[c.n,i]).sort((a,b)=>a[0].localeCompare(b[0],'uk')).map(([n,i])=>`<option value="${i}">${n}</option>`).join('');
- speed=$('sp').value;sim('1');jx=jy=sx_=sy_=0;mode=0;view={yaw:0,back:52,up:19};boomAt=null;
- const high=/^(bal|zir|kin|isk|kn24|fp7|fp9|mig)/.test(t.type),f=F={t,pos:G3.ll(t.pos),brg:(t.a||0)+Math.PI/2,base:high?1500:/^(x|kal|fla|rak|kas)/.test(t.type)?250:200,alt:null,manual:false,dest:null,down:stat.down};
- f.alt=f.base;el.style.display='block';q('f3e').style.display='none';q('f3h').textContent='Завантаження міст…';mini(f);
+ speed=$('sp').value;sim('1');jx=jy=sx_=sy_=0;mode=0;view={yaw:0,back:70,up:13};boomAt=null;
+ const high=/^(bal|zir|kin|isk|kn24|fp7|fp9|mig)/.test(t.type),f=F={t,pos:G3.ll(t.pos),brg:(t.a||0)+Math.PI/2,base:high?2500:/^(x|kal|fla|rak|kas)/.test(t.type)?600:900,alt:null,manual:false,dest:null,down:stat.down};
+ f.alt=f.base;f.cy=f.brg;el.style.display='block';q('f3e').style.display='none';q('f3h').textContent='Завантаження міст…';mini(f);
  make().then(()=>{if(F!==f)return;map.resize();sky();camera(f);last=performance.now();requestAnimationFrame(tick)}).catch(e=>{if(F===f)q('f3h').textContent='3D не запустилося: '+e.message});return true};
 function auto(route){F.manual=false;F.t.hold=false;if(route){F.t.route=route;F.t.loop=true}}
 function manual(){if(F.manual)return;F.manual=true;F.dest=F.t.route.at(-1)||F.dest;F.t.hold=true;F.t.route=[]}
@@ -897,9 +933,10 @@ function tick(now){const f=F;if(!f||f.done)return;const dt=Math.min(.05,(now-las
  if(f.manual){const k=1-Math.exp(-dt*3);sx_+=(jx-sx_)*k;sy_+=(jy-sy_)*k;f.brg+=sx_*.9*dt;f.alt=Math.max(0,Math.min(4000,f.alt-sy_*110*dt));f.pos=move(f.pos,f.brg,(70+Math.max(0,sy_)*50)*(t.sm||1)*dt);t.pos=G3.xy(f.pos);t.a=f.brg-Math.PI/2;dive=sy_*.6}
  else{f.pos=G3.ll(t.pos);f.brg+=wrap((t.a||0)+Math.PI/2-f.brg)*Math.min(1,dt*3);let left=0,a=t.pos;for(const b of t.route){left+=dist(a,b);a=b}
   const h=t.route.length&&left<2?left/2:1;dive=(1-h)*.8;f.alt+=(30+(f.base-30)*h-f.alt)*Math.min(1,dt*(h<1?3:.5))}
- camera(f);
+ const lag=wrap(f.brg-f.cy);f.cy+=lag*Math.min(1,dt*2.5);camera(f);
+ el.classList.toggle('stars',document.body.classList.contains('night')&&mode!==2);
  const others=list.filter(o=>o!==t&&!o.lost&&dist(o.pos,t.pos)*kmk()<4).slice(0,8).map(o=>{const p=G3.ll(o.pos);return{k:o.type,ll:p,alt:ground(p)+f.base,brg:(o.a||0)+Math.PI/2}});
- objs.length=0;objs.push({k:t.type,ll:f.pos,alt:ground(f.pos)+f.alt,brg:f.brg,pitch:-dive*.5,roll:(f.manual?sx_:0)*.6},...others);
+ objs.length=0;objs.push({k:t.type,ll:f.pos,alt:ground(f.pos)+f.alt,brg:f.brg,pitch:-dive*.5,roll:Math.max(-.7,Math.min(.7,(f.manual?sx_*.6:0)+lag*1.2))},...others);
  if(now-(f.mm||0)>200){f.mm=now;mini(f)}
  q('f3h').textContent=`${T[t.type][0]} · ${Math.round(f.alt)} м · ${Math.round(speed_)} км/год${f.manual?' · ручне':''}${f.nonet?(loaded?' · слабкий зв\'язок з картою':' · карта не завантажується, відкрийте файл у Safari або Chrome'):''}`;
  if(f.manual){const b=building(f,now);if(b||f.alt<=8){list=list.filter(x=>x!==t);stat.hit++;const w=b?'влучання по будинку':'падіння на землю';window.hit3d?.(t,w);return end(w[0].toUpperCase()+w.slice(1),true,true)}}
@@ -915,7 +952,7 @@ q('f3x').onclick=()=>{if(F&&!F.done&&F.manual){F.t.hold=false;F.t.route=F.dest?[
 q('f3s').onchange=e=>{const i=e.target.value;if(i!==''&&F&&!F.done)auto([[...C[i].p]]);e.target.value=''};
 q('f3v').onclick=()=>{mode=(mode+1)%3;view.yaw=0};
 // палець: вліво-вправо — огляд довкола, вгору-вниз — висота камери, щипок — відстань
-const m=q('f3m'),pts=new Map();const zoom=k=>{view.back=Math.max(20,Math.min(400,view.back*k));view.up=view.back*.36};
+const m=q('f3m'),pts=new Map();const zoom=k=>{view.back=Math.max(20,Math.min(400,view.back*k));view.up=view.back*.19};
 m.addEventListener('pointerdown',e=>{pts.set(e.pointerId,[e.clientX,e.clientY]);m.setPointerCapture(e.pointerId)});
 m.addEventListener('pointermove',e=>{const o=pts.get(e.pointerId);if(!F||!o)return;const n=[e.clientX,e.clientY];
  if(pts.size>1){const b=[...pts].find(([i])=>i!==e.pointerId)[1];zoom(Math.hypot(o[0]-b[0],o[1]-b[1])/Math.max(1,Math.hypot(n[0]-b[0],n[1]-b[1])))}else{mode=0;view.yaw-=(n[0]-o[0])*.006;view.up=Math.max(4,Math.min(view.back*3,view.up+(n[1]-o[1])*.4))}pts.set(e.pointerId,n)});
